@@ -77,26 +77,32 @@ export class PaymentsSendComponent {
     );
   });
   
+  private lastUserId: number | null = null;
+
   constructor() {
     // Load payees for the active persona
     effect(() => {
       const user = this.demoService.activePersona();
       if (user) {
-        this.apiService.getUserPayees(user.id).subscribe(p => {
-          this.payees.set(p);
-        });
-        
-        // Auto-fill amount based on seed scenario to make it easy for judges
-        const details = this.demoService.personasMap()[this.demoService.activePersonaType()];
-        if (details) {
-          this.inputAmount.set(details.target_amount.toString());
-          // Set target payee
-          this.apiService.getUserPayees(user.id).subscribe(pList => {
-            const targetPayee = pList.find(p => p.upi_id === details.payee_upi);
-            if (targetPayee) {
-              this.selectedPayee.set(targetPayee);
-            }
+        if (user.id !== this.lastUserId) {
+          this.lastUserId = user.id;
+
+          this.apiService.getUserPayees(user.id).subscribe(p => {
+            this.payees.set(p);
           });
+          
+          // Auto-fill amount based on seed scenario to make it easy for judges
+          const details = this.demoService.personasMap()[this.demoService.activePersonaType()];
+          if (details) {
+            this.inputAmount.set(details.target_amount.toString());
+            // Set target payee
+            this.apiService.getUserPayees(user.id).subscribe(pList => {
+              const targetPayee = pList.find(p => p.upi_id === details.payee_upi);
+              if (targetPayee) {
+                this.selectedPayee.set(targetPayee);
+              }
+            });
+          }
         }
       }
     });

@@ -19,7 +19,8 @@ from webauthn.helpers.structs import (
     AuthenticatorSelectionCriteria,
     UserVerificationRequirement,
     ResidentKeyRequirement,
-    AuthenticatorAttachment
+    AuthenticatorAttachment,
+    PublicKeyCredentialDescriptor
 )
 
 from app.config import config
@@ -123,13 +124,13 @@ class WebAuthnService:
         
         allow_credentials = []
         for c in creds:
-            # We don't strictly require standard transports list but construct if present
-            transports = [c["transports"]] if c["transports"] else None
-            allow_credentials.append({
-                "id": c["credential_id"],
-                "type": "public-key",
-                "transports": transports
-            })
+            try:
+                cred_id_bytes = base64url_to_bytes(c["credential_id"])
+                allow_credentials.append(PublicKeyCredentialDescriptor(
+                    id=cred_id_bytes
+                ))
+            except Exception as e:
+                logger.error(f"Failed to parse credential ID {c['credential_id']}: {e}")
             
         options = generate_authentication_options(
             rp_id=config.WEBAUTHN_RP_ID,
