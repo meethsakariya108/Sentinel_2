@@ -1,0 +1,226 @@
+<div class="history-viewport" *ngIf="demoService.activePersona() as user">
+  
+  <!-- Header Title -->
+  <div class="history-header">
+    <h2 class="page-title">Transaction History</h2>
+    <p class="page-desc">Review past payments and drill down into the adaptive security decisions behind each execution.</p>
+  </div>
+
+  <!-- Loading State -->
+  <div *ngIf="loading()" class="loading-state">
+    <div class="shimmer-card glass-card" *ngFor="let i of [1, 2, 3]"></div>
+  </div>
+
+  <!-- Empty state -->
+  <div *ngIf="!loading() && transactions().length === 0" class="empty-state glass-card">
+    <span class="text-secondary">No transactions recorded for this user.</span>
+  </div>
+
+  <!-- Transactions List -->
+  <div *ngIf="!loading() && transactions().length > 0" class="transactions-list">
+    <div class="transaction-item glass-card glass-card-hover" 
+         *ngFor="let tx of transactions()"
+         (click)="openTxDetails(tx.id)">
+      <div class="tx-left">
+        <!-- Avatar Icon matching recipient initial -->
+        <div class="tx-avatar" [ngClass]="{'tx-received': tx.receiver_user_id === user.id}">
+          <span>{{ tx.receiver_user_id === user.id ? tx.sender_name.charAt(0) : (tx.receiver_name ? tx.receiver_name.charAt(0) : 'E') }}</span>
+        </div>
+        <div class="tx-meta">
+          <span class="tx-recipient">
+            {{ tx.receiver_user_id === user.id ? tx.sender_name : (tx.receiver_name || 'External Payee') }}
+          </span>
+          <span class="tx-date">{{ tx.created_at | date:'d MMM yyyy, h:mm a' }}</span>
+        </div>
+      </div>
+      <div class="tx-right">
+        <span class="tx-amount" [ngClass]="{'debit': tx.sender_user_id === user.id, 'credit': tx.receiver_user_id === user.id}">
+          {{ tx.sender_user_id === user.id ? '-' : '+' }}{{ tx.amount | currency:'INR':'symbol':'1.0-2' }}
+        </span>
+        <span class="factor-badge" 
+              [ngClass]="{
+                'success-badge': tx.status === 'SUCCESS',
+                'blocked-badge': tx.status === 'BLOCKED' || tx.status === 'FAILED'
+              }">
+          {{ tx.status === 'SUCCESS' ? 
+             (tx.selected_factor === 'pin' ? 'PIN' : 
+              tx.selected_factor === 'passkey' ? 'Passkey' : 
+              tx.selected_factor === 'totp' ? 'TOTP' : 
+              tx.selected_factor === 'oob' ? 'OOB' : 'Approved') : 
+             (tx.status === 'BLOCKED' ? 'Blocked' : 'Failed') }}
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <!-- --- MODAL OVERLAY: TRANSACTION & SECURITY DETAILS --- -->
+  <div class="modal-backdrop" *ngIf="showDetailsModal() && selectedTxDetails() as details">
+    <div class="modal-card tx-modal-card glass-card">
+      <div class="modal-header">
+        <h3>Transaction Details</h3>
+        <button class="close-modal-btn" (click)="showDetailsModal.set(false)">&times;</button>
+      </div>
+
+      <div class="details-scroll-content">
+        <!-- Transaction Summary Box -->
+        <div class="tx-summary-card glass-card">
+          <span class="summary-amount amount-inr">{{ details.transaction.amount | currency:'INR':'':'1.2-2' }}</span>
+          <span class="summary-desc">{{ details.transaction.description }}</span>
+          
+          <div class="summary-status-badge" 
+               [ngClass]="{
+                 'bg-success': details.transaction.status === 'SUCCESS',
+                 'bg-danger': details.transaction.status === 'BLOCKED' || details.transaction.status === 'FAILED'
+               }">
+            {{ details.transaction.status }}
+          </div>
+        </div>
+
+        <!-- Ledger details -->
+        <div class="details-section-box glass-card">
+          <span class="content-subtitle">Transfer Details</span>
+          <div class="detail-row">
+            <span>Sender</span>
+            <span>{{ details.transaction.sender_name }} ({{ details.transaction.sender_upi }})</span>
+          </div>
+          <div class="detail-row">
+            <span>Receiver</span>
+            <span>{{ details.transaction.receiver_name || 'External Merchant' }} ({{ details.transaction.receiver_upi || 'n/a' }})</span>
+          </div>
+          <div class="detail-row">
+            <span>Created At</span>
+            <span>{{ details.transaction.created_at | date:'d MMM yyyy, h:mm:ss a' }}</span>
+          </div>
+          <div class="detail-row" *ngIf="details.transaction.completed_at">
+            <span>Completed At</span>
+            <span>{{ details.transaction.completed_at | date:'d MMM yyyy, h:mm:ss a' }}</span>
+          </div>
+          <div class="detail-row">
+            <span>Transaction Reference ID</span>
+            <span>TX-{{ details.transaction.id }}</span>
+          </div>
+        </div>
+
+        <!-- Adaptive Security Engine decision -->
+        <div class="details-section-box glass-card" *ngIf="details.security_decision && details.security_decision.decision">
+          <span class="content-subtitle">🛡 Adaptive Security Decision</span>
+          
+          <div class="decision-summary-row">
+            <div class="stat-circle">
+              <span class="circle-val" [ngClass]="{'danger-color': details.security_decision.risk_score > 0.4}">
+                {{ (details.security_decision.risk_score * 100) | number:'1.0-0' }}%
+              </span>
+              <span class="circle-lbl">Risk Score</span>
+            </div>
+            <div class="decision-meta-text">
+              <h4>{{ details.security_decision.decision }}</h4>
+              <p>{{ details.security_decision.explanation }}</p>
+            </div>
+          </div>
+
+          <!-- Threat profile percentages -->
+          <div class="threat-bars-area">
+            <span class="inline-lbl">Threat Profile breakdown</span>
+            <div class="threat-bars-list">
+              <div class="threat-bar-item" *ngFor="let item of getThreatBars(details.security_decision.threat_profile)">
+                <div class="bar-meta">
+                  <span class="bar-label">{{ item.key.replace('_', ' ').toUpperCase() }}</span>
+                  <span class="bar-value">{{ (item.value * 100) | number:'1.0-0' }}%</span>
+                </div>
+                <div class="bar-track">
+                  <div class="bar-fill" 
+                       [style.width.%]="item.value * 100"
+                       [ngClass]="{
+                         'fill-danger': item.key !== 'benign' && item.value > 0.3,
+                         'fill-warning': item.key !== 'benign' && item.value <= 0.3 && item.value > 0.1,
+                         'fill-success': item.key === 'benign'
+                       }">
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Excluded Factors -->
+          <div class="exclusions-area" *ngIf="details.security_decision.excluded_factors.length > 0">
+            <span class="inline-lbl">Excluded factors & vulnerability reasons</span>
+            <div class="logs-list">
+              <div class="log-item" *ngFor="let ex of details.security_decision.excluded_factors">
+                <div class="log-left">
+                  <span class="log-name">{{ ex.name }}</span>
+                  <span class="log-channel">Channel: {{ ex.channel }}</span>
+                </div>
+                <div class="log-right">
+                  <span class="reason-pill" *ngFor="let r of ex.reasons">{{ r }}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Counterfactuals -->
+          <div class="counterfactuals-area" *ngIf="details.security_decision.counterfactuals.length > 0">
+            <span class="inline-lbl">Counterfactuals Explanations</span>
+            <ul class="cf-list">
+              <li class="cf-item" *ngFor="let cf of details.security_decision.counterfactuals">
+                {{ cf }}
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Raw Threat Indicators Collected -->
+        <div class="details-section-box glass-card" *ngIf="details.indicators">
+          <span class="content-subtitle">Raw Context Indicators</span>
+          <div class="indicators-grid">
+            <div class="ind-row" *ngIf="details.indicators.sim_changed_hours !== null">
+              <span>SIM card changed</span>
+              <span class="bold-text" [ngClass]="{'danger-color': details.indicators.sim_changed_hours <= 24}">
+                {{ details.indicators.sim_changed_hours }}h ago
+              </span>
+            </div>
+            <div class="ind-row">
+              <span>New device / untrusted</span>
+              <span class="bold-text" [ngClass]="{'danger-color': details.indicators.new_device}">
+                {{ details.indicators.new_device ? 'Yes' : 'No' }}
+              </span>
+            </div>
+            <div class="ind-row">
+              <span>Geo distance from normal</span>
+              <span class="bold-text" [ngClass]="{'danger-color': details.indicators.geo_distance_km > 50}">
+                {{ details.indicators.geo_distance_km | number:'1.0-1' }} km
+              </span>
+            </div>
+            <div class="ind-row">
+              <span>Payee novelty (untrusted)</span>
+              <span class="bold-text" [ngClass]="{'danger-color': details.indicators.payee_novelty}">
+                {{ details.indicators.payee_novelty ? 'Yes (new payee)' : 'No (known)' }}
+              </span>
+            </div>
+            <div class="ind-row">
+              <span>Transaction Velocity Score</span>
+              <span>{{ details.indicators.velocity_score | number:'1.0-2' }}</span>
+            </div>
+            <div class="ind-row">
+              <span>Remote Access malware detected</span>
+              <span class="bold-text" [ngClass]="{'danger-color': details.indicators.remote_access_detected}">
+                {{ details.indicators.remote_access_detected ? 'Active' : 'None' }}
+              </span>
+            </div>
+            <div class="ind-row">
+              <span>Screen sharing active</span>
+              <span class="bold-text" [ngClass]="{'danger-color': details.indicators.screen_share_detected}">
+                {{ details.indicators.screen_share_detected ? 'Active' : 'None' }}
+              </span>
+            </div>
+            <div class="ind-row">
+              <span>Network Quality</span>
+              <span>{{ details.indicators.network_quality }}</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+</div>

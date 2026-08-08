@@ -1,0 +1,167 @@
+<div class="profile-viewport" *ngIf="demoService.activePersona() as user">
+  
+  <!-- Header Title -->
+  <div class="profile-header">
+    <h2 class="page-title">Profile & Scenario Console</h2>
+    <p class="page-desc">Manage your account settings and select active demo scenarios to test the risk engine.</p>
+  </div>
+
+  <!-- Status / Alert message for scenario loading -->
+  <div class="status-alert-box glass-card pulse-cyan-active" *ngIf="statusMessage() || isSwitching()">
+    <div class="alert-content">
+      <span class="pulse-indicator" *ngIf="isSwitching()"></span>
+      <p>{{ statusMessage() || 'Processing persona switch...' }}</p>
+    </div>
+  </div>
+
+  <!-- Active User Profile Card -->
+  <div class="profile-card glass-card">
+    <div class="profile-main-info">
+      <div class="profile-avatar">
+        <span>{{ user.name.charAt(0) }}</span>
+      </div>
+      <div class="profile-title-block">
+        <h3>{{ user.name }}</h3>
+        <span class="device-type-badge">{{ user.device_type }}</span>
+      </div>
+    </div>
+
+    <div class="profile-divider"></div>
+
+    <div class="profile-grid-details">
+      <div class="profile-row">
+        <span>UPI ID</span>
+        <span>{{ user.upi_id }}</span>
+      </div>
+      <div class="profile-row">
+        <span>Phone Number</span>
+        <span>{{ user.phone }}</span>
+      </div>
+      <div class="profile-row">
+        <span>Email Address</span>
+        <span>{{ user.email }}</span>
+      </div>
+      <div class="profile-row">
+        <span>Account Balance</span>
+        <span class="amount-inr text-cyan">{{ user.balance | currency:'INR':'':'1.2-2' }}</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Demo Scenarios Selector Section -->
+  <section class="scenarios-section">
+    <div class="section-header">
+      <h3 class="section-title">Judges' Demo Scenarios</h3>
+      <p class="section-subtitle">Toggle personas below to simulate threat contexts instantly. Go to 'Pay' after activating a scenario.</p>
+    </div>
+
+    <div class="scenarios-list">
+      <!-- Priya Card -->
+      <div class="scenario-card glass-card glass-card-hover" 
+           [ngClass]="{'active-scenario-border': demoService.activePersonaType() === 'PRIYA'}"
+           (click)="!isSwitching() && selectScenario('PRIYA')">
+        <div class="sc-header">
+          <div class="sc-title-block">
+            <h4>Priya Sharma</h4>
+            <span class="sc-type-pill pill-danger">SIM SWAP FRAUD</span>
+          </div>
+          <span class="active-badge" *ngIf="demoService.activePersonaType() === 'PRIYA'">ACTIVE</span>
+        </div>
+        <p class="sc-desc">Simulates a SIM swap. A payment of ₹80,000 is attempted to a new payee. SIM card changed 2 hours ago.</p>
+        
+        <div class="sc-indicators-list">
+          <span class="ind-pill">SIM changed 2h</span>
+          <span class="ind-pill">New device</span>
+          <span class="ind-pill">Geo-jump 120km</span>
+        </div>
+
+        <div class="sc-expected-outcome glass-card">
+          <span class="lbl-outcome">Expected Engine Decision</span>
+          <p>Dominant threat inferred as <strong>SIM Swap</strong>. Bypasses SMS OTP. Prompts for <strong>WebAuthn / Passkey</strong> as the safest independent channel. If passkey is cancelled/failed, payment is <strong>BLOCKED</strong> (ledger untouched).</p>
+        </div>
+      </div>
+
+      <!-- Ravi Card -->
+      <div class="scenario-card glass-card glass-card-hover" 
+           [ngClass]="{'active-scenario-border': demoService.activePersonaType() === 'RAVI'}"
+           (click)="!isSwitching() && selectScenario('RAVI')">
+        <div class="sc-header">
+          <div class="sc-title-block">
+            <h4>Ravi Mehta</h4>
+            <span class="sc-type-pill pill-warning">DEVICE COMPROMISED</span>
+          </div>
+          <span class="active-badge" *ngIf="demoService.activePersonaType() === 'RAVI'">ACTIVE</span>
+        </div>
+        <p class="sc-desc">Simulates remote-access malware. A payment of ₹45,000 is attempted. Active screen sharing and remote control detected.</p>
+        
+        <div class="sc-indicators-list">
+          <span class="ind-pill">Remote access active</span>
+          <span class="ind-pill">Screen sharing on</span>
+          <span class="ind-pill">Trusted location</span>
+        </div>
+
+        <div class="sc-expected-outcome glass-card">
+          <span class="lbl-outcome">Expected Engine Decision</span>
+          <p>Dominant threat inferred as <strong>Device Compromise</strong>. Excludes all device-bound factors (Passkey, TOTP). Safely escalates to <strong>Out-of-band push</strong> on the network channel. Approval executing payment.</p>
+        </div>
+      </div>
+
+      <!-- Lakshmi Card -->
+      <div class="scenario-card glass-card glass-card-hover" 
+           [ngClass]="{'active-scenario-border': demoService.activePersonaType() === 'LAKSHMI'}"
+           (click)="!isSwitching() && selectScenario('LAKSHMI')">
+        <div class="sc-header">
+          <div class="sc-title-block">
+            <h4>Lakshmi Patel</h4>
+            <span class="sc-type-pill pill-success">FINANCIAL INCLUSION</span>
+          </div>
+          <span class="active-badge" *ngIf="demoService.activePersonaType() === 'LAKSHMI'">ACTIVE</span>
+        </div>
+        <p class="sc-desc">Simulates a legitimate low-value payment on a legacy feature phone. Payment of ₹2,000 to Mom (known payee).</p>
+        
+        <div class="sc-indicators-list">
+          <span class="ind-pill">Feature phone</span>
+          <span class="ind-pill">Known payee</span>
+          <span class="ind-pill">Clean context</span>
+        </div>
+
+        <div class="sc-expected-outcome glass-card">
+          <span class="lbl-outcome">Expected Engine Decision</span>
+          <p>Threat inferred as <strong>Benign</strong>. Filters out passkeys due to device incapability. Selects legacy <strong>Payment PIN</strong> (knowledge channel) for low-friction approval. Payment <strong>APPROVED</strong>.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Environment Setup Audit logs -->
+  <section class="env-status-section">
+    <div class="env-card glass-card">
+      <h3>System Configuration</h3>
+      <div class="env-grid">
+        <div class="env-row">
+          <span>Active Ledger Database</span>
+          <span class="bold-text">{{ dbType() }}</span>
+        </div>
+        <div class="env-row">
+          <span>WebAuthn RP Name</span>
+          <span>Sentinel Pay</span>
+        </div>
+        <div class="env-row">
+          <span>WebAuthn Status</span>
+          <span class="bold-text" [ngClass]="{'text-success': webauthnEnabled()}">
+            {{ webauthnEnabled() ? 'ENABLED (LOCALHOST)' : 'DISABLED' }}
+          </span>
+        </div>
+        <div class="env-row">
+          <span>Demo Reset Mode</span>
+          <span class="bold-text text-success">ACTIVE (SIMULATED LEDGER)</span>
+        </div>
+      </div>
+      
+      <button class="glass-btn reset-env-btn" [disabled]="isSwitching()" (click)="resetEnvironment()">
+        Reset Demo Environment & Balances
+      </button>
+    </div>
+  </section>
+
+</div>

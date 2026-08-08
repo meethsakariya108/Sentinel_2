@@ -1,0 +1,158 @@
+<div class="home-viewport" *ngIf="demoService.activePersona() as user">
+  <!-- Top Greeting Section -->
+  <div class="greeting-section">
+    <span class="greeting-title">Good morning,</span>
+    <h1 class="user-name">{{ user.name }}</h1>
+  </div>
+
+  <!-- 3D Interactive Balance Card -->
+  <div class="balance-card-container">
+    <div class="balance-card glass-card"
+         [style.transform]="cardTransform"
+         [style.box-shadow]="cardShadow"
+         (mousemove)="onMouseMove($event)"
+         (mouseleave)="onMouseLeave()">
+      <div class="card-glow"></div>
+      <div class="card-header">
+        <div class="brand">
+          <svg class="brand-shield" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          </svg>
+          <span>SENTINEL</span>
+        </div>
+        <span class="card-status-pill">
+          <span class="secure-dot"></span>
+          ACTIVE
+        </span>
+      </div>
+      <div class="card-body">
+        <span class="balance-label">Available Balance</span>
+        <h2 class="balance-amount">{{ user.balance | currency:'INR':'symbol':'1.0-2' }}</h2>
+      </div>
+      <div class="card-footer">
+        <div class="upi-info">
+          <span class="upi-label">UPI ID</span>
+          <span class="upi-value">{{ user.upi_id }}</span>
+        </div>
+        <div class="chip-graphic"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick Action Buttons Grid -->
+  <div class="quick-actions-grid">
+    <button class="action-tile glass-card glass-card-hover" routerLink="/payments/send">
+      <div class="action-icon icon-send">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="22" y1="2" x2="11" y2="13"/>
+          <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+        </svg>
+      </div>
+      <span class="action-label">Send Money</span>
+    </button>
+    
+    <button class="action-tile glass-card glass-card-hover" routerLink="/payments/send">
+      <div class="action-icon icon-scan">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 7V5a2 2 0 0 1 2-2h2m10 0h2a2 2 0 0 1 2 2v2m0 10v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/>
+          <line x1="7" y1="12" x2="17" y2="12"/>
+        </svg>
+      </div>
+      <span class="action-label">Scan & Pay</span>
+    </button>
+    
+    <button class="action-tile glass-card glass-card-hover" routerLink="/profile">
+      <div class="action-icon icon-receive">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="12" y1="5" x2="12" y2="19"/>
+          <polyline points="19 12 12 19 5 12"/>
+        </svg>
+      </div>
+      <span class="action-label">Receive</span>
+    </button>
+    
+    <button class="action-tile glass-card glass-card-hover" routerLink="/security">
+      <div class="action-icon icon-audit">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          <circle cx="12" cy="11" r="3"/>
+        </svg>
+      </div>
+      <span class="action-label">Security</span>
+    </button>
+  </div>
+
+  <!-- Recent Activity List -->
+  <section class="activity-section">
+    <div class="section-header">
+      <h3 class="section-title">Recent Activity</h3>
+      <a routerLink="/history" class="view-all-link">View All</a>
+    </div>
+
+    <!-- Shimmering Loading state -->
+    <div *ngIf="loadingHistory()" class="loading-state">
+      <div class="shimmer-card glass-card" *ngFor="let i of [1, 2]"></div>
+    </div>
+
+    <!-- Empty transaction placeholder -->
+    <div *ngIf="!loadingHistory() && recentTransactions().length === 0" class="empty-state glass-card">
+      <span class="text-secondary">No recent transactions.</span>
+    </div>
+
+    <!-- Transaction List -->
+    <div *ngIf="!loadingHistory() && recentTransactions().length > 0" class="transactions-list">
+      <div class="transaction-item glass-card glass-card-hover" 
+           *ngFor="let tx of recentTransactions()"
+           [routerLink]="['/history']">
+        <div class="tx-left">
+          <!-- Avatar Icon matching recipient initial or Arrow -->
+          <div class="tx-avatar" [ngClass]="{'tx-received': tx.receiver_user_id !== user.id}">
+            <span>{{ tx.receiver_user_id === user.id ? (tx.sender_name.charAt(0)) : (tx.receiver_name ? tx.receiver_name.charAt(0) : 'E') }}</span>
+          </div>
+          <div class="tx-meta">
+            <span class="tx-recipient">
+              {{ tx.receiver_user_id === user.id ? tx.sender_name : (tx.receiver_name || 'External Payee') }}
+            </span>
+            <span class="tx-date">{{ tx.created_at | date:'d MMM, h:mm a' }}</span>
+          </div>
+        </div>
+        <div class="tx-right">
+          <!-- Hashed / formatted amount -->
+          <span class="tx-amount" [ngClass]="{'debit': tx.sender_user_id === user.id, 'credit': tx.receiver_user_id === user.id}">
+            {{ tx.sender_user_id === user.id ? '-' : '+' }}{{ tx.amount | currency:'INR':'symbol':'1.0-2' }}
+          </span>
+          <!-- Adaptive protection badges -->
+          <span class="factor-badge" 
+                [ngClass]="{
+                  'success-badge': tx.status === 'SUCCESS',
+                  'blocked-badge': tx.status === 'BLOCKED' || tx.status === 'FAILED'
+                }">
+            {{ tx.status === 'SUCCESS' ? 
+               (tx.selected_factor === 'pin' ? 'PIN Secured' : 
+                tx.selected_factor === 'passkey' ? 'Passkey Verified' : 
+                tx.selected_factor === 'totp' ? 'TOTP Verified' : 
+                tx.selected_factor === 'oob' ? 'OOB Approved' : 'Approved') : 
+               (tx.status === 'BLOCKED' ? 'Blocked' : 'Failed') }}
+          </span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Sentinel Adaptive Security Card -->
+  <div class="protection-banner glass-card pulse-cyan-active">
+    <div class="banner-content">
+      <div class="banner-left">
+        <svg class="protection-shield" viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          <path d="m9 12 2 2 4-4"/>
+        </svg>
+      </div>
+      <div class="banner-right">
+        <h4>Sentinel Shield Active</h4>
+        <p>Your transactions are secured with context-aware, independent authentication.</p>
+        <button class="glass-btn glass-btn-primary banner-btn" routerLink="/security">Open Security Center</button>
+      </div>
+    </div>
+  </div>
+</div>

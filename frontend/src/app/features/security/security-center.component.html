@@ -1,0 +1,308 @@
+<div class="security-center-container" *ngIf="demoService.activePersona() as user">
+  
+  <!-- Header Title -->
+  <div class="security-header">
+    <h2 class="page-title">Security Center</h2>
+    <p class="page-desc">Inspect Sentinel's active protections, audit decisions, and manage authentication factors.</p>
+  </div>
+
+  <!-- Sentinel Protection Rating Card -->
+  <div class="rating-card glass-card">
+    <div class="rating-circle-area">
+      <!-- Shield circle glow -->
+      <div class="rating-gauge" 
+           [ngClass]="{
+             'gauge-optimal': user.persona !== 'LAKSHMI', 
+             'gauge-warning': user.persona === 'LAKSHMI'
+           }">
+        <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="2.2" class="shield-gauge-icon">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        </svg>
+        <span class="rating-value">{{ user.persona === 'LAKSHMI' ? 'LIMITED' : 'OPTIMAL' }}</span>
+      </div>
+    </div>
+    <div class="rating-details">
+      <h3>Protection Status</h3>
+      <p *ngIf="user.persona !== 'LAKSHMI'">
+        Your account is highly secure. Adaptive protection has locked SIM swap risks and remote-access indicators with cryptographic factors.
+      </p>
+      <p *ngIf="user.persona === 'LAKSHMI'">
+        Your feature phone does not support passkeys. Sentinel has adjusted policy guidelines to allow PIN authentication for low-risk scenarios.
+      </p>
+    </div>
+  </div>
+
+  <!-- Enrolled Factors Section -->
+  <section class="factors-section">
+    <h3 class="section-title">Enrolled Factors</h3>
+    <div class="factors-grid">
+      
+      <!-- FACTOR 1: PASKEY -->
+      <div class="factor-status-card glass-card">
+        <div class="factor-meta-row">
+          <span class="factor-name">WebAuthn / Passkey</span>
+          <span class="status-pill" [ngClass]="{'active': hasPasskey()}">
+            {{ hasPasskey() ? 'Enrolled' : 'Not Active' }}
+          </span>
+        </div>
+        <p class="factor-summary">Hardware-bound biometrics providing cryptographic protection against remote phishing attacks.</p>
+        <!-- Action Button -->
+        <button class="glass-btn action-btn-mfa" 
+                *ngIf="user.device_type === 'SMARTPHONE'" 
+                (click)="openPasskeySetup()">
+          {{ hasPasskey() ? 'Manage Passkey' : 'Enroll Passkey' }}
+        </button>
+        <span class="disabled-notice" *ngIf="user.device_type === 'FEATURE_PHONE'">
+          Requires Smartphone
+        </span>
+      </div>
+
+      <!-- FACTOR 2: TOTP (AUTHENTICATOR) -->
+      <div class="factor-status-card glass-card">
+        <div class="factor-meta-row">
+          <span class="factor-name">Google Authenticator (TOTP)</span>
+          <span class="status-pill" [ngClass]="{'active': hasTotp()}">
+            {{ hasTotp() ? 'Active' : 'Not Active' }}
+          </span>
+        </div>
+        <p class="factor-summary">Time-based one-time codes generated locally on your physical device.</p>
+        <button class="glass-btn action-btn-mfa" (click)="openTotpSetup()">
+          {{ hasTotp() ? 'Reset TOTP' : 'Setup TOTP' }}
+        </button>
+      </div>
+
+      <!-- FACTOR 3: PAYMENT PIN -->
+      <div class="factor-status-card glass-card">
+        <div class="factor-meta-row">
+          <span class="factor-name">Payment PIN</span>
+          <span class="status-pill active">Active</span>
+        </div>
+        <p class="factor-summary">6-digit secure knowledge factor verified against a salted PBKDF2 hash on the ledger.</p>
+        <button class="glass-btn action-btn-mfa" disabled>PIN Configured</button>
+      </div>
+
+      <!-- FACTOR 4: TRUSTED DEVICE -->
+      <div class="factor-status-card glass-card">
+        <div class="factor-meta-row">
+          <span class="factor-name">Trusted Device (OOB)</span>
+          <span class="status-pill" [ngClass]="{'active': user.oob_enabled}">
+            {{ user.oob_enabled ? 'Active' : 'Inactive' }}
+          </span>
+        </div>
+        <p class="factor-summary">Secondary hardware channel used for network push verification approvals.</p>
+        <button class="glass-btn action-btn-mfa" disabled>
+          {{ user.oob_enabled ? 'Device Linked' : 'No Device Linked' }}
+        </button>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- Recent Decisions Audit Trail -->
+  <section class="audit-section">
+    <div class="section-header">
+      <h3 class="section-title">Recent Security Decisions</h3>
+    </div>
+    
+    <div class="empty-audit glass-card" *ngIf="recentDecisions().length === 0">
+      <span>No decisions logged.</span>
+    </div>
+
+    <div class="audit-list" *ngIf="recentDecisions().length > 0">
+      <div class="audit-item glass-card glass-card-hover" 
+           *ngFor="let dec of recentDecisions()" 
+           (click)="drillDownDecision(dec.transaction_id)">
+        <div class="audit-left">
+          <div class="audit-shield-icon" [ngClass]="{'shield-blocked': dec.decision === 'BLOCK'}">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            </svg>
+          </div>
+          <div class="audit-meta">
+            <span class="audit-title">Payment of ₹{{ dec.amount | number:'1.0-2' }} to {{ dec.payee_name }}</span>
+            <span class="audit-date">{{ dec.created_at | date:'d MMM, h:mm a' }}</span>
+          </div>
+        </div>
+        
+        <div class="audit-right">
+          <span class="decision-pill" 
+                [ngClass]="{
+                  'pill-authenticate': dec.decision === 'AUTHENTICATE',
+                  'pill-block': dec.decision === 'BLOCK',
+                  'pill-approve': dec.decision === 'APPROVE'
+                }">
+            {{ dec.decision === 'BLOCK' ? 'Blocked' : 'Requires ' + (dec.selected_factor ? dec.selected_factor.toUpperCase() : 'Auth') }}
+          </span>
+          <span class="audit-risk">Risk: {{ (dec.risk_score * 100) | number:'1.0-0' }}%</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- --- MODAL OVERLAY: TOTP PROVISIONING SETUP --- -->
+  <div class="modal-backdrop" *ngIf="showTotpSetupModal()">
+    <div class="modal-card glass-card">
+      <div class="modal-header">
+        <h3>Google Authenticator Setup</h3>
+        <button class="close-modal-btn" (click)="showTotpSetupModal.set(false)">&times;</button>
+      </div>
+      
+      <div class="totp-setup-content" *ngIf="!totpSetupSuccess">
+        <p class="modal-desc">Scan the QR code below using Google Authenticator, or enter the secret key manually.</p>
+        
+        <div class="qr-code-box">
+          <img [src]="totpQrUrl" alt="TOTP QR Code" class="qr-image"/>
+        </div>
+
+        <div class="secret-display">
+          <span class="secret-label">Secret Key</span>
+          <code class="secret-code">{{ totpSecret }}</code>
+        </div>
+
+        <div class="totp-enable-form">
+          <span class="input-label">Enter 6-digit Code to verify</span>
+          <input type="text" 
+                 class="totp-setup-input" 
+                 placeholder="000000"
+                 maxlength="6"
+                 [(ngModel)]="totpCode"/>
+        </div>
+
+        <div class="setup-error" *ngIf="totpSetupError">
+          {{ totpSetupError }}
+        </div>
+
+        <button class="glass-btn glass-btn-primary enable-verify-btn" 
+                [disabled]="totpCode.length < 6"
+                (click)="submitTotpEnable()">
+          Verify & Enable
+        </button>
+      </div>
+
+      <div class="totp-success-state" *ngIf="totpSetupSuccess">
+        <div class="success-icon">✓</div>
+        <h4>Google Authenticator Enabled</h4>
+        <p>Your account is now protected with time-based verification codes.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- --- MODAL OVERLAY: PASSKEY SETUP --- -->
+  <div class="modal-backdrop" *ngIf="showPasskeyModal()">
+    <div class="modal-card glass-card">
+      <div class="modal-header">
+        <h3>Enroll WebAuthn Passkey</h3>
+        <button class="close-modal-btn" (click)="showPasskeyModal.set(false)">&times;</button>
+      </div>
+
+      <div class="passkey-setup-content">
+        <p class="modal-desc">Passkeys allow you to sign transactions cryptographic-ally using your device biometrics (Face ID/Fingerprint) or device password.</p>
+
+        <div class="passkey-status-text" *ngIf="passkeyStatus">
+          <span class="status-pulse-dot"></span>
+          <span>{{ passkeyStatus }}</span>
+        </div>
+
+        <div class="setup-error" *ngIf="passkeyError">
+          {{ passkeyError }}
+        </div>
+
+        <div class="passkey-actions">
+          <button class="glass-btn glass-btn-primary register-btn" (click)="registerPasskey()">
+            Enroll Device Passkey
+          </button>
+          
+          <span class="divider-text">OR</span>
+          
+          <button class="glass-btn fallback-btn" (click)="simulatePasskeyRegistration()">
+            Simulate Passkey Registration (Demo Fallback)
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- --- MODAL OVERLAY: SECURITY DECISION DRILL DOWN --- -->
+  <div class="modal-backdrop" *ngIf="showAuditModal() && selectedDecision() as dec">
+    <div class="modal-card audit-modal-card glass-card">
+      <div class="modal-header">
+        <h3>Security Audit: Decision #{{ dec.id }}</h3>
+        <button class="close-modal-btn" (click)="showAuditModal.set(false)">&times;</button>
+      </div>
+
+      <div class="audit-drilldown-content">
+        <div class="audit-stats-grid">
+          <div class="stat-box glass-card">
+            <span class="stat-lbl">Overall Risk</span>
+            <span class="stat-val" [ngClass]="{'danger-color': dec.risk_score > 0.4}">
+              {{ (dec.risk_score * 100) | number:'1.0-0' }}%
+            </span>
+          </div>
+          <div class="stat-box glass-card">
+            <span class="stat-lbl">Decision</span>
+            <span class="stat-val text-cyan">{{ dec.decision }}</span>
+          </div>
+          <div class="stat-box glass-card">
+            <span class="stat-lbl">Factor Selected</span>
+            <span class="stat-val">{{ dec.selected_factor ? dec.selected_factor.toUpperCase() : 'NONE (BLOCKED)' }}</span>
+          </div>
+        </div>
+
+        <div class="decision-explanation glass-card">
+          <span class="content-subtitle">Security Analysis</span>
+          <p>{{ dec.explanation }}</p>
+        </div>
+
+        <!-- Threat Profile Progress bars -->
+        <div class="decision-threats glass-card">
+          <span class="content-subtitle">Threat Profile Graph</span>
+          <div class="threat-bars-list">
+            <div class="threat-bar-item" *ngFor="let item of getThreatBars(dec.threat_profile)">
+              <div class="bar-meta">
+                <span class="bar-label">{{ item.key.replace('_', ' ').toUpperCase() }}</span>
+                <span class="bar-value">{{ (item.value * 100) | number:'1.0-0' }}%</span>
+              </div>
+              <div class="bar-track">
+                <div class="bar-fill" 
+                     [style.width.%]="item.value * 100"
+                     [ngClass]="{
+                       'fill-danger': item.key !== 'benign' && item.value > 0.3,
+                       'fill-warning': item.key !== 'benign' && item.value <= 0.3 && item.value > 0.1,
+                       'fill-success': item.key === 'benign'
+                     }">
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Excluded Factors Logs -->
+        <div class="decision-exclusions glass-card" *ngIf="dec.excluded_factors.length > 0">
+          <span class="content-subtitle">Excluded Factors & Channels</span>
+          <div class="logs-list">
+            <div class="log-item" *ngFor="let ex of dec.excluded_factors">
+              <div class="log-left">
+                <span class="log-name">{{ ex.name }}</span>
+                <span class="log-channel">Channel: {{ ex.channel }}</span>
+              </div>
+              <div class="log-right">
+                <span class="reason-pill" *ngFor="let r of ex.reasons">{{ r }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Counterfactuals list -->
+        <div class="decision-cf glass-card" *ngIf="dec.counterfactuals.length > 0">
+          <span class="content-subtitle">Counterfactual Explanations</span>
+          <ul class="cf-list">
+            <li class="cf-item" *ngFor="let cf of dec.counterfactuals">
+              {{ cf }}
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
