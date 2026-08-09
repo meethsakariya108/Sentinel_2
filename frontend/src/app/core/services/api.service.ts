@@ -7,8 +7,11 @@ import { User, Payee, Transaction, PreparePaymentResponse, DemoPersona } from '.
   providedIn: 'root'
 })
 export class ApiService {
+  // TODO: Set this to your PC's actual local IPv4 address (run 'ipconfig' in command prompt)
+  private readonly PC_IP = '10.36.249.226';
+
   private baseUrl = (window as any).Capacitor !== undefined
-    ? 'http://10.0.2.2:8000/api'
+    ? `http://${this.PC_IP}:8000/api`
     : (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
         ? 'http://localhost:8000/api'
         : `http://${window.location.hostname}:8000/api`);
